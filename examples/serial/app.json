@@ -1,0 +1,33 @@
+{
+	"name": "serial",
+	"version": "0.1.0",
+	"license": "MIT",
+	"description": "rigSerial example - serial monitor window.",
+	"window": {
+		"width": 900,
+		"height": 560,
+		"title": "RigKit - serial"
+	},
+	"dependencies": [
+		{
+			"name": "rigComponent",
+			"url": "https://github.com/rigkid/rigComponent.git",
+			"ref": "main"
+		},
+		{
+			"name": "rigSystems",
+			"url": "https://github.com/rigkid/rigSystems.git",
+			"ref": "main"
+		},
+		{
+			"name": "rigImGui",
+			"url": "https://github.com/rigkid/rigImGui.git",
+			"ref": "main"
+		},
+		{
+			"name": "rigSerial",
+			"url": "https://github.com/rigkid/rigSerial.git",
+			"ref": "main"
+		}
+	]
+}
