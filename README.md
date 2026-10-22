@@ -1,5 +1,7 @@
 # rigSerial
 
+![preview](examples/serial/img/preview.png)
+
 Serial medium for RigKit: `CSerial` (`rig.io.serial`) and an OS port (Windows COM / POSIX termios). The Serial Monitor window compiles when **rigImGui** is already in the tree.
 
 This is a **trunk**. Protocol leaves (**rigGrbl**, **rigEnttec**) depend on it and do not own a second port layer. Device command names stay in the app or the leaf. There is no Pebble vocabulary here.
