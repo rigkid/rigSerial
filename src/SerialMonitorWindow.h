@@ -1,6 +1,6 @@
 #pragma once
 
-#include "IWindow.h"
+#include "ImGuiPanel.h"
 
 #include <string>
 #include <vector>
@@ -14,7 +14,7 @@ class rigSerial;
  * @details Reads the pack through the engine. Protocol command names stay out.
  * Send sits in the window footer so a stretch log cannot clip it.
  */
-class SerialMonitorWindow : public IWindow {
+class SerialMonitorWindow : public ImGuiPanel {
   public:
 	SerialMonitorWindow();
 

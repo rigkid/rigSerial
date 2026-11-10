@@ -78,7 +78,7 @@ void rigSerial::ensureMonitorWindow() {
 	if (!wm) {
 		return;
 	}
-	if (wm->getWindow<IWindow>(kWindowTitle)) {
+	if (wm->getWindow<ImGuiPanel>(kWindowTitle)) {
 		return;
 	}
 	wm->createWindow<SerialMonitorWindow>();

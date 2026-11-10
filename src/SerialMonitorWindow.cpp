@@ -12,7 +12,7 @@
 
 namespace rigkit {
 
-SerialMonitorWindow::SerialMonitorWindow() : IWindow(rigSerial::kWindowTitle) {
+SerialMonitorWindow::SerialMonitorWindow() : ImGuiPanel(rigSerial::kWindowTitle) {
 	setCategory("I/O");
 }
 
@@ -31,7 +31,7 @@ void SerialMonitorWindow::refreshPorts() {
 void SerialMonitorWindow::render() {
 	ImGui::SetNextWindowSize(uiSize(440.f, 520.f), ImGuiCond_FirstUseEver);
 	ImGui::SetNextWindowSizeConstraints(uiSize(300.f, 220.f), ImVec2(FLT_MAX, FLT_MAX));
-	IWindow::render();
+	ImGuiPanel::render();
 }
 
 float SerialMonitorWindow::footerHeight() const {
