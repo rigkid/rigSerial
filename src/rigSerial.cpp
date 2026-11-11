@@ -6,6 +6,7 @@
 
 #ifdef RIGSERIAL_HAS_IMGUI
 #include "MWindow.h"
+#include "Mui.h"
 #include "SerialMonitorWindow.h"
 #endif
 
@@ -74,7 +75,8 @@ void rigSerial::ensureMonitorWindow() {
 	if (!ui) {
 		return;
 	}
-	auto* wm = ui->getWindowManager();
+	auto* mui = dynamic_cast<Mui*>(ui);
+	auto* wm = mui ? mui->getWindowManager() : nullptr;
 	if (!wm) {
 		return;
 	}
