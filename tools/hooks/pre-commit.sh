@@ -1,18 +1,36 @@
 #!/bin/sh
 #
 # Pack pre-commit: clang-format (SortIncludes) + newline at EOF on staged files.
-# Skips third_party/ and build/. Install: ./tools/install-hooks.sh
+# Skips third_party/ and build/. Warns and skips formatting when clang-format is
+# not on PATH.
+# Install from the pack or from the RigKit host:
+#   ./tools/install-hooks.sh
 #
-
-command_exists() { command -v "$1" >/dev/null 2>&1; }
 
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 staged_files=$(git diff --cached --name-only --diff-filter=ACM)
 [ -z "$staged_files" ] && exit 0
 
+need_fmt=
+for file in $staged_files; do
+	echo "$file" | grep -qE '(^|/)(third_party|build)/' && continue
+	case "$file" in
+		*.c|*.cpp|*.h|*.hpp) need_fmt=1; break ;;
+	esac
+done
+
+has_fmt=
+if [ -n "$need_fmt" ]; then
+	if command -v clang-format >/dev/null 2>&1; then
+		has_fmt=1
+	else
+		echo "WARNING: clang-format is not on PATH; staged C/C++ is not formatted." >&2
+	fi
+fi
+
 # ---------- clang-format ----------
-if command_exists clang-format; then
+if [ -n "$has_fmt" ]; then
 	fmt_changed=0
 	for file in $staged_files; do
 		echo "$file" | grep -qE '(^|/)(third_party|build)/' && continue
@@ -38,6 +56,9 @@ for file in $staged_files; do
 	echo "$file" | grep -qE '(^|/)(third_party|build)/' && continue
 	[ ! -f "$file" ] && continue
 	[ ! -s "$file" ] && continue
+	case "$(git diff --cached --numstat -- "$file" | cut -f1)" in
+		-|"") continue ;;
+	esac
 	if [ "$(tail -c1 "$file" | wc -l)" -eq 0 ]; then
 		echo "Adding newline to end of file: $file"
 		echo "" >> "$file"
