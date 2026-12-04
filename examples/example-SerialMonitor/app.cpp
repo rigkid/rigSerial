@@ -11,14 +11,82 @@
 #include "packs/rigSystems/src/rigSystems.h"
 
 #include <imgui_internal.h>
+#include <spdlog/sinks/base_sink.h>
+#include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
-#include <spdlog/spdlog.h>
+#include <memory>
+#include <mutex>
+#include <string>
+
+namespace {
+
+/** Forward spdlog into the Serial Console so this example needs no Log dock. */
+class SerialConsoleSink : public spdlog::sinks::base_sink<std::mutex> {
+  public:
+	explicit SerialConsoleSink(rigkit::rigSerial* serial) : m_serial(serial) {}
+
+	void detach() { m_serial = nullptr; }
+
+  protected:
+	void sink_it_(const spdlog::details::log_msg& msg) override {
+		// base_sink already holds mutex_ - do not lock again.
+		rigkit::rigSerial* serial = m_serial;
+		if (!serial) {
+			return;
+		}
+		const char* tag = "info";
+		switch (msg.level) {
+		case spdlog::level::debug:
+			tag = "debug";
+			break;
+		case spdlog::level::warn:
+			tag = "warn";
+			break;
+		case spdlog::level::err:
+		case spdlog::level::critical:
+			tag = "error";
+			break;
+		default:
+			break;
+		}
+		std::string line = "[";
+		line += tag;
+		line += "] ";
+		line.append(msg.payload.begin(), msg.payload.end());
+		serial->note(line);
+	}
+
+	void flush_() override {}
+
+  private:
+	rigkit::rigSerial* m_serial = nullptr;
+};
+
+} // namespace
 
 SerialMonitorApp::SerialMonitorApp() {
 	settings().appName = "example-SerialMonitor";
+}
+
+SerialMonitorApp::~SerialMonitorApp() {
+	detachSerialSink();
+}
+
+void SerialMonitorApp::detachSerialSink() {
+	if (auto* sink = dynamic_cast<SerialConsoleSink*>(m_serialSink.get())) {
+		sink->detach();
+	}
+	if (m_serialSink) {
+		if (auto logger = spdlog::default_logger()) {
+			auto& sinks = logger->sinks();
+			sinks.erase(std::remove(sinks.begin(), sinks.end(), m_serialSink), sinks.end());
+		}
+		m_serialSink.reset();
+	}
 }
 
 void SerialMonitorApp::parseCommandLineArgs(const rigkit::CommandLineArgs& args) {
@@ -48,6 +116,14 @@ void SerialMonitorApp::bootstrapPacks() {
 	packs->registerPack<rigkit::rigSerial>();
 	packs->initAll();
 	packs->setupAll();
+
+	m_serial = packs->getPack<rigkit::rigSerial>().get();
+	if (m_serial) {
+		m_serialSink = std::make_shared<SerialConsoleSink>(m_serial);
+		if (auto logger = spdlog::default_logger()) {
+			logger->sinks().push_back(m_serialSink);
+		}
+	}
 }
 
 void SerialMonitorApp::setupUi() {
@@ -62,8 +138,6 @@ void SerialMonitorApp::setupUi() {
 	}
 
 	mui->setDockPassthroughCentral(false);
-	mui->addHostPanel(rigkit::HostPanel::Log);
-	mui->addHostPanel(rigkit::HostPanel::Properties);
 	mui->addHostPanel(rigkit::HostPanel::Windows);
 
 	mui->setDockLayoutBuilder([mui](ImGuiID dockspaceId) {
@@ -79,21 +153,14 @@ void SerialMonitorApp::setupUi() {
 		ImGui::DockBuilderRemoveNode(dockspaceId);
 		ImGui::DockBuilderAddNode(dockspaceId, ImGuiDockNodeFlags_DockSpace);
 		ImGui::DockBuilderSetNodeSize(dockspaceId, vp->WorkSize);
-
-		ImGuiID center = 0, bottom = 0;
-		ImGui::DockBuilderSplitNode(dockspaceId, ImGuiDir_Down, 0.22f, &bottom, &center);
-
-		ImGui::DockBuilderDockWindow(rigkit::rigSerial::kWindowTitle, center);
-		ImGui::DockBuilderDockWindow("Log", bottom);
+		ImGui::DockBuilderDockWindow(rigkit::rigSerial::kWindowTitle, dockspaceId);
 		ImGui::DockBuilderFinish(dockspaceId);
 		mui->setDockLayoutBuilder(nullptr);
 	});
 
 	if (auto* wm = mui->getWindowManager()) {
 		wm->showWindow(rigkit::rigSerial::kWindowTitle);
-		wm->showWindow("Log");
 		wm->hideWindow("Windows");
-		wm->hideWindow("Properties");
 	}
 }
 
@@ -162,10 +229,10 @@ void SerialMonitorApp::maybeScreenshot(float dt) {
 }
 
 void SerialMonitorApp::setup() {
-	spdlog::info("example-SerialMonitor - pick a port in Serial Monitor");
 	m_engine->setClearColor(0.10f, 0.11f, 0.13f, 1.f);
 	bootstrapPacks();
 	setupUi();
+	spdlog::info("example-SerialMonitor - pick a port in Serial Console");
 }
 
 void SerialMonitorApp::update(float dt) {

@@ -8,6 +8,8 @@
 #include <imgui.h>
 
 #include <cfloat>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace rigkit {
@@ -16,6 +18,38 @@ namespace {
 constexpr const char* kNoneLabel = "(none)";
 constexpr const char* kBaudLabels[] = {"9600",	 "19200",  "38400", "57600",
 									   "115200", "230400", "250000"};
+constexpr const char* kLineEndingLabels[] = {"No line ending", "Newline", "Carriage return",
+											 "Both NL + CR"};
+
+/** Width of a uiChromeButton label (pad matches that helper). */
+float chromeButtonWidth(const char* label) {
+	const float pad = ImGui::GetStyle().FramePadding.y;
+	return ImGui::CalcTextSize(label).x + pad * 2.f;
+}
+
+ImVec4 lineColor(std::string_view line) {
+	if (line.empty()) {
+		return ImGui::GetStyle().Colors[ImGuiCol_Text];
+	}
+	if (line.front() == '>') {
+		return ImVec4(0.45f, 0.75f, 0.95f, 1.f); // TX
+	}
+	if (line.front() == '<') {
+		return ImVec4(0.45f, 0.85f, 0.55f, 1.f); // RX
+	}
+	if (line.front() == ';') {
+		return ImGui::GetStyle().Colors[ImGuiCol_TextDisabled];
+	}
+	if (line.rfind("[error]", 0) == 0 || line.rfind("[ERROR]", 0) == 0 ||
+		line.rfind("[err]", 0) == 0) {
+		return ImVec4(1.f, 0.4f, 0.35f, 1.f);
+	}
+	if (line.rfind("[warn]", 0) == 0 || line.rfind("[WARN]", 0) == 0 ||
+		line.rfind("[warning]", 0) == 0) {
+		return ImVec4(1.f, 0.85f, 0.35f, 1.f);
+	}
+	return ImGui::GetStyle().Colors[ImGuiCol_Text];
+}
 
 } // namespace
 
@@ -88,9 +122,34 @@ int SerialMonitorWindow::baudPresetIndex(int baud) const {
 	return 0; // 9600
 }
 
+void SerialMonitorWindow::sendTypedLine() {
+	auto* serialPack = pack();
+	if (!serialPack || !serialPack->isOpen() || m_send[0] == '\0') {
+		return;
+	}
+	std::string payload = m_send;
+	switch (m_lineEnding) {
+	case LineEnding::Nl:
+		payload.push_back('\n');
+		break;
+	case LineEnding::Cr:
+		payload.push_back('\r');
+		break;
+	case LineEnding::CrLf:
+		payload.append("\r\n");
+		break;
+	case LineEnding::None:
+	default:
+		break;
+	}
+	serialPack->write(payload, true);
+	m_send[0] = '\0';
+	ImGui::SetKeyboardFocusHere(-1);
+}
+
 void SerialMonitorWindow::render() {
-	ImGui::SetNextWindowSize(uiSize(440.f, 520.f), ImGuiCond_FirstUseEver);
-	ImGui::SetNextWindowSizeConstraints(uiSize(300.f, 220.f), ImVec2(FLT_MAX, FLT_MAX));
+	ImGui::SetNextWindowSize(uiSize(520.f, 480.f), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowSizeConstraints(uiSize(280.f, 200.f), ImVec2(FLT_MAX, FLT_MAX));
 	ImGuiPanel::render();
 }
 
@@ -113,14 +172,8 @@ void SerialMonitorWindow::renderContents() {
 	}
 	if (!m_seededHelp && serialPack->logLines().empty()) {
 		serialPack->note("; pick a port, Open, then Send a line");
-		serialPack->note("; Scan refreshes the OS device list");
 		m_seededHelp = true;
 	}
-
-	const ImGuiStyle& st = ImGui::GetStyle();
-	const char* openLabel = serialPack->isOpen() ? "Close" : "Open";
-	const float openW = ImGui::CalcTextSize(openLabel).x + st.FramePadding.x * 2.f;
-	const float scanW = ImGui::CalcTextSize("Scan").x + st.FramePadding.x * 2.f;
 
 	ensureSelectedInRange();
 
@@ -139,7 +192,20 @@ void SerialMonitorWindow::renderContents() {
 		items.push_back(s.c_str());
 	}
 
-	ImGui::SetNextItemWidth(-scanW - st.ItemSpacing.x);
+	const ImGuiStyle& st = ImGui::GetStyle();
+	const char* openLabel = serialPack->isOpen() ? "Close" : "Open";
+	const float portW = uiPx(140.f);
+	const float baudW = uiPx(88.f);
+	const float endingW = uiPx(140.f);
+	const float openW = chromeButtonWidth(openLabel);
+	const float scanW = chromeButtonWidth("Scan");
+	const float clearW = chromeButtonWidth("Clear");
+	const float baudBlock = ImGui::CalcTextSize("Baud").x + st.ItemSpacing.x + baudW;
+
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Port");
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(portW);
 	if (ImGui::Combo("##port", &m_selectedPort, items.data(), static_cast<int>(items.size()))) {
 		cfg.port = selectedPortPath();
 		if (cfg.enabled) {
@@ -149,43 +215,62 @@ void SerialMonitorWindow::renderContents() {
 	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
 		ImGui::SetTooltip("Serial port");
 	}
+
+	uiSameLineIfFits(baudBlock);
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Baud");
 	ImGui::SameLine();
-	if (ImGui::Button("Scan")) {
-		refreshPorts();
-	}
-
-	if (m_ports.empty() && m_orphanPath.empty()) {
-		ImGui::TextDisabled("No ports - plug in USB");
-	}
-
 	int baudIdx = baudPresetIndex(cfg.baud);
-	ImGui::SetNextItemWidth(-openW - st.ItemSpacing.x);
+	ImGui::SetNextItemWidth(baudW);
 	if (ImGui::Combo("##baud", &baudIdx, kBaudLabels, IM_ARRAYSIZE(kBaudLabels))) {
 		cfg.baud = kBaudPresets[baudIdx];
 		if (cfg.enabled) {
 			serialPack->applyPort();
 		}
 	}
-	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-		ImGui::SetTooltip("Baud");
-	}
-	ImGui::SameLine();
+
+	uiSameLineIfFits(openW);
 	if (!serialPack->isOpen()) {
-		if (ImGui::Button("Open")) {
+		if (uiChromeButton("Open")) {
 			cfg.port = selectedPortPath();
 			cfg.baud = kBaudPresets[baudPresetIndex(cfg.baud)];
 			cfg.enabled = !cfg.port.empty();
 			serialPack->applyPort();
 		}
-	} else if (ImGui::Button("Close")) {
+	} else if (uiChromeButton("Close")) {
 		cfg.enabled = false;
 		serialPack->applyPort();
+	}
+
+	uiSameLineIfFits(scanW);
+	if (uiChromeButton("Scan")) {
+		refreshPorts();
+	}
+
+	uiSameLineIfFits(clearW);
+	if (uiChromeButton("Clear")) {
+		serialPack->clearLog();
+		m_lastLogCount = 0;
+	}
+
+	ImGui::Checkbox("Autoscroll", &m_autoscroll);
+	const float endingBlock = ImGui::CalcTextSize("Line ending").x + st.ItemSpacing.x + endingW;
+	uiSameLineIfFits(endingBlock);
+	ImGui::AlignTextToFramePadding();
+	ImGui::TextUnformatted("Line ending");
+	ImGui::SameLine();
+	int endingIdx = static_cast<int>(m_lineEnding);
+	ImGui::SetNextItemWidth(endingW);
+	if (ImGui::Combo("##ending", &endingIdx, kLineEndingLabels, IM_ARRAYSIZE(kLineEndingLabels))) {
+		m_lineEnding = static_cast<LineEnding>(endingIdx);
 	}
 
 	if (serialPack->isOpen()) {
 		ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.55f, 1.f), "connected");
 		ImGui::SameLine();
 		ImGui::TextDisabled("%s @ %d", cfg.port.c_str(), cfg.baud);
+	} else if (m_ports.empty() && m_orphanPath.empty()) {
+		ImGui::TextDisabled("No ports - plug in USB, then Scan");
 	} else {
 		ImGui::TextDisabled("closed");
 	}
@@ -194,26 +279,30 @@ void SerialMonitorWindow::renderContents() {
 	}
 
 	ImGui::Separator();
-	if (ImGui::SmallButton("Clear console")) {
-		serialPack->clearLog();
-		m_lastLogCount = 0;
-	}
 
+	// Same code-console look as LogWindow: black child, light text, H-scroll.
 	const auto& lines = serialPack->logLines();
-	if (ImGui::BeginChild("serial_log", ImVec2(0.f, 0.f), true)) {
+	ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.f, 0.f, 0.f, 1.f));
+	if (ImGui::BeginChild("serial_log", ImVec2(0.f, 0.f), ImGuiChildFlags_Borders,
+						  ImGuiWindowFlags_HorizontalScrollbar)) {
 		if (lines.empty()) {
 			ImGui::TextDisabled("; no traffic yet");
 		} else {
+			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(st.ItemSpacing.x, 1.f));
 			for (const auto& line : lines) {
+				ImGui::PushStyleColor(ImGuiCol_Text, lineColor(line));
 				ImGui::TextUnformatted(line.c_str());
+				ImGui::PopStyleColor();
 			}
+			ImGui::PopStyleVar();
 		}
-		if (static_cast<int>(lines.size()) != m_lastLogCount) {
+		if (m_autoscroll && static_cast<int>(lines.size()) != m_lastLogCount) {
 			ImGui::SetScrollHereY(1.f);
-			m_lastLogCount = static_cast<int>(lines.size());
 		}
+		m_lastLogCount = static_cast<int>(lines.size());
 	}
 	ImGui::EndChild();
+	ImGui::PopStyleColor();
 }
 
 void SerialMonitorWindow::renderFooter() {
@@ -224,16 +313,14 @@ void SerialMonitorWindow::renderFooter() {
 
 	const bool lineOpen = serialPack->isOpen();
 	ImGui::BeginDisabled(!lineOpen);
-	const float sendW = uiTextButtonWidth("Send");
+	const float sendW = chromeButtonWidth("Send");
 	ImGui::SetNextItemWidth(uiWidthMinus(sendW + ImGui::GetStyle().ItemSpacing.x));
 	const bool enter =
 		ImGui::InputText("##send", m_send, sizeof(m_send), ImGuiInputTextFlags_EnterReturnsTrue);
 	uiSameLineIfFits(sendW);
-	const bool clicked = ImGui::Button("Send");
+	const bool clicked = uiChromeButton("Send");
 	if ((enter || clicked) && m_send[0] != '\0') {
-		serialPack->writeLine(m_send);
-		m_send[0] = '\0';
-		ImGui::SetKeyboardFocusHere(-1);
+		sendTypedLine();
 	}
 	ImGui::EndDisabled();
 }

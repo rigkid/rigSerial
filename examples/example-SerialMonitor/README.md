@@ -2,7 +2,7 @@
 
 ![preview](img/preview.png)
 
-Serial Monitor for **rigSerial**. Scan ports, Open / Close, send a line, read the console.
+Serial Console example for **rigSerial**. Scan ports, Open / Close, send a line.
 
 ```bash
 cmake -S . -B build
