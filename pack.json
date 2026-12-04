@@ -2,7 +2,7 @@
 	"name": "rigSerial",
 	"url": "https://github.com/rigkid/rigSerial.git",
 	"ref": "main",
-	"version": "0.1.0",
+	"version": "1.0.0",
 	"author": "Rigkid",
 	"license": "MIT Rigkid Contributors",
 	"description": "Serial port medium - CSerial, OS port, and a serial monitor window.",

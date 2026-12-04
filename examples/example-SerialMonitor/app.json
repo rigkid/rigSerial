@@ -1,12 +1,12 @@
 {
-	"name": "serial",
-	"version": "0.1.0",
+	"name": "example-SerialMonitor",
+	"version": "1.0.0",
 	"license": "MIT",
-	"description": "rigSerial example - serial monitor window.",
+	"description": "rigSerial example - Serial Monitor window.",
 	"window": {
-		"width": 900,
-		"height": 560,
-		"title": "RigKit - serial"
+		"width": 960,
+		"height": 640,
+		"title": "rigSerial - Serial Monitor"
 	},
 	"dependencies": [
 		{

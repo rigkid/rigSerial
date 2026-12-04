@@ -19,7 +19,8 @@ namespace rigkit {
  */
 class rigSerial : public IPack {
   public:
-	static constexpr const char* kWindowTitle = "Serial Monitor";
+	/** @brief Dock title (`###` id keeps the label stable across layouts). */
+	static constexpr const char* kWindowTitle = "Serial Monitor###rigSerial.monitor";
 
 	rigSerial();
 	~rigSerial() override;
@@ -55,6 +56,9 @@ class rigSerial : public IPack {
 
 	const std::vector<std::string>& logLines() const { return m_log; }
 	void clearLog();
+
+	/** @brief Append a console note (no TX/RX prefix). */
+	void note(std::string_view text);
 
   private:
 	void ensureEntity();
