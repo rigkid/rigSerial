@@ -20,7 +20,7 @@ namespace rigkit {
 class rigSerial : public IPack {
   public:
 	/** @brief Dock title (`###` id keeps the label stable across layouts). */
-	static constexpr const char* kWindowTitle = "Serial Monitor###rigSerial.monitor";
+	static constexpr const char* kWindowTitle = "Serial Console###rigSerial.monitor";
 
 	rigSerial();
 	~rigSerial() override;
