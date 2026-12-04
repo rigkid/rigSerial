@@ -4,7 +4,7 @@
 #include <memory>
 
 int main(int argc, char* argv[]) {
-	auto app = std::make_unique<SerialApp>();
+	auto app = std::make_unique<SerialMonitorApp>();
 	rigkit::RigKitEngine engine(std::move(app), {}, argc, argv);
 	engine.run();
 	return 0;

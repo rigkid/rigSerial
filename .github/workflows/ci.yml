@@ -10,7 +10,7 @@ on:
 # (PAT with Contents:read on rigkid/RigKit and in-org pack remotes).
 env:
   PACK: rigSerial
-  EXAMPLE: serial
+  EXAMPLE: example-SerialMonitor
 
 jobs:
   style:

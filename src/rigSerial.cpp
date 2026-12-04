@@ -162,6 +162,13 @@ void rigSerial::clearLog() {
 	m_rxCarry.clear();
 }
 
+void rigSerial::note(std::string_view text) {
+	if (text.empty()) {
+		return;
+	}
+	appendLog(text);
+}
+
 void rigSerial::appendLog(std::string_view text) {
 	m_log.emplace_back(text);
 	trimLog();
