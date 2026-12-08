@@ -4,7 +4,7 @@
 #include "core/RigKitEngine.h"
 #include "core/pack/PackRegistry.h"
 
-#ifdef RIGSERIAL_HAS_IMGUI
+#ifdef RIGKIT_HAS_RIGIMGUI
 #include "MWindow.h"
 #include "Mui.h"
 #include "SerialMonitorWindow.h"
@@ -66,7 +66,7 @@ void rigSerial::setup() {
 }
 
 void rigSerial::ensureMonitorWindow() {
-#ifdef RIGSERIAL_HAS_IMGUI
+#ifdef RIGKIT_HAS_RIGIMGUI
 	auto* engine = getEngine();
 	if (!engine) {
 		return;

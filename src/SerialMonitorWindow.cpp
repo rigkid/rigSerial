@@ -5,7 +5,7 @@
 #include "UiDpi.h"
 #include "rigSerial.h"
 
-#if defined(RIGSERIAL_HAS_IMGUI)
+#if defined(RIGKIT_HAS_RIGIMGUI)
 #include <imgui.h>
 #endif
 
