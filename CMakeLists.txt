@@ -3,6 +3,8 @@ string(JSON PACK_NAME GET "${PACK_JSON}" name)
 
 set(_serial_src
 	src/CSerial.h
+	src/SerialBaudLinux.cpp
+	src/SerialBaudLinux.h
 	src/SerialPort.cpp
 	src/SerialPort.h
 	src/rigSerial.cpp

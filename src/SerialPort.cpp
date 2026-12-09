@@ -1,5 +1,7 @@
 #include "SerialPort.h"
 
+#include "SerialBaudLinux.h"
+
 #include <algorithm>
 #include <cstring>
 
@@ -172,6 +174,21 @@ void collectDevPrefix(const char* dir, std::vector<std::string>& out) {
 	closedir(d);
 }
 
+void collectAllEntries(const char* dir, std::vector<std::string>& out) {
+	DIR* d = opendir(dir);
+	if (!d) {
+		return;
+	}
+	while (dirent* ent = readdir(d)) {
+		const std::string name = ent->d_name;
+		if (name == "." || name == "..") {
+			continue;
+		}
+		out.push_back(std::string(dir) + "/" + name);
+	}
+	closedir(d);
+}
+
 #endif
 
 } // namespace
@@ -211,7 +228,7 @@ std::vector<std::string> SerialPort::listPorts() {
 	RegCloseKey(key);
 #else
 	collectDevPrefix("/dev", ports);
-	collectDevPrefix("/dev/serial/by-id", ports);
+	collectAllEntries("/dev/serial/by-id", ports);
 #endif
 	std::sort(ports.begin(), ports.end());
 	ports.erase(std::unique(ports.begin(), ports.end()), ports.end());
@@ -279,10 +296,12 @@ bool SerialPort::open(const std::string& path, int baud) {
 #else
 	bool baudOk = false;
 	const speed_t speed = posixBaud(baud, baudOk);
+#if !defined(__linux__)
 	if (!baudOk) {
 		setError("unsupported baud " + std::to_string(baud));
 		return false;
 	}
+#endif
 
 	const int fd = ::open(path.c_str(), O_RDWR | O_NOCTTY | O_NONBLOCK);
 	if (fd < 0) {
@@ -297,8 +316,8 @@ bool SerialPort::open(const std::string& path, int baud) {
 		return false;
 	}
 	cfmakeraw(&tio);
-	cfsetispeed(&tio, speed);
-	cfsetospeed(&tio, speed);
+	cfsetispeed(&tio, baudOk ? speed : B9600);
+	cfsetospeed(&tio, baudOk ? speed : B9600);
 	tio.c_cflag |= (CLOCAL | CREAD);
 	tio.c_cflag &= ~static_cast<tcflag_t>(PARENB | CSTOPB | CSIZE);
 	tio.c_cflag |= CS8;
@@ -308,6 +327,14 @@ bool SerialPort::open(const std::string& path, int baud) {
 		setError(std::strerror(errno));
 		::close(fd);
 		return false;
+	}
+	if (!baudOk) {
+		std::string baudErr;
+		if (!setLinuxCustomBaud(fd, baud, baudErr)) {
+			setError(baudErr);
+			::close(fd);
+			return false;
+		}
 	}
 
 	m_fd = fd;
